@@ -1,8 +1,10 @@
 # rooted – org chart for Christian organizations
 # SPDX-License-Identifier: EUPL-1.2 (see LICENSE in the project root)
 #
-# Automatic checks on every pull request, on every push to main, once a week and by hand.
+# Automatic checks on every pull request, on every push to dev and main, once a week and by hand.
 # Pushes to work branches are not checked twice: their pull request runs the same checks.
+# auto-merge.yml starts this workflow on dev after its own merges (a merge with the workflow token
+# starts no push workflows), so the release pull request "dev → main" always has a current "approval".
 # The weekly run finds new security holes in packages that did not change (bun audit).
 # Calls scripts/check.ts – the same command you run on your own computer (CONTRIBUTING.md, "Development and testing").
 # Uses the tools that GitHub runners already have (Rust, Node), actions/checkout, actions/cache and Bun
@@ -15,7 +17,7 @@ name: Check
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, dev]
   schedule:
     - cron: "29 2 * * 0" # weekly, Sunday night (UTC)
   workflow_dispatch:
@@ -165,10 +167,23 @@ jobs:
     # Summary check for the branch protection: ALWAYS reports. Passes only if every job that had
     # to run has passed: "core" and "app" for code, "docs" for documentation-only pull requests.
     # Add new check jobs here under "needs" (a test in scripts/tests/ reminds you).
+    # Also: only `dev` may be merged into `main` (decision 0012). GitHub cannot limit the source
+    # branch of a pull request, so this check fails every other pull request into main.
     if: always()
     needs: [changes, docs, core, app]
     runs-on: ubuntu-latest
     steps:
+      - name: Only dev may be merged into main (the owner's release pull request)
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$HEAD_REF" != "dev" ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::Pull requests into main must come from dev of this repository (decision 0012). Please change the base branch of this pull request to dev."
+            exit 1
+          fi
+          echo "Release pull request from dev – allowed."
       - name: All checks must have passed
         env:
           CODE: ${{ needs.changes.outputs.code }}

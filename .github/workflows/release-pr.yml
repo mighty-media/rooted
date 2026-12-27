@@ -1,0 +1,72 @@
+# rooted – org chart for Christian organizations
+# SPDX-License-Identifier: EUPL-1.2 (see LICENSE in the project root)
+#
+# One-click release (decision 0012, owner decision of 27 Dec 2026).
+# All work is merged into `dev` first and tested there (dev preview). This workflow keeps ONE pull
+# request "Release: dev → main" up to date: it lists the changes on `dev` that `main` does not
+# have yet. When the owner likes what they see on the dev preview, they merge it with
+# "Create a merge commit" – that is the release. Never "Squash and merge": then `main` and `dev`
+# would no longer share their history and the next release pull request would conflict.
+# Runs after every push to `dev` and by hand; auto-merge.yml starts it after its own merges
+# (a merge with the workflow token starts no push workflows).
+# Security: nothing is checked out or run. Commit titles are only used as text.
+name: Release pull request
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+
+jobs:
+  release-pr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      DEV_SITE_URL: ${{ vars.ROOTED_DEV_SITE_URL || 'https://rooted-dev.appwrite.network' }}
+    steps:
+      - name: 'Create or update the pull request "Release: dev → main"'
+        run: |
+          set -euo pipefail
+          compare=$(gh api "repos/$REPO/compare/main...dev")
+          ahead=$(jq '.ahead_by' <<<"$compare")
+          pr=$(gh api "repos/$REPO/pulls?state=open&base=main&head=${REPO%%/*}:dev" --jq '.[0].number // empty')
+          if [ "$ahead" = "0" ]; then echo "main already has everything from dev – nothing to release."; exit 0; fi
+
+          # One line per change: the first line of each commit (the squashed pull request title).
+          # The compare API lists at most 250 commits; that is plenty between two releases.
+          changes=$(jq -r '.commits[] | "- " + (.commit.message | split("\n")[0])' <<<"$compare")
+          body=$(cat <<TEXT
+          Everything on \`dev\` that is not on \`main\` yet. Merging this pull request is the release.
+
+          **How to release:** try the changes on the dev preview ($DEV_SITE_URL). If you like them,
+          click **"Create a merge commit"**. Do not use "Squash and merge": the next release pull
+          request would then conflict.
+
+          After the merge, \`main\` is built into https://rooted.appwrite.network, "Check live" tests it,
+          and finished version milestones become releases.
+
+          **Changes since the last release ($ahead commit(s)):**
+          $changes
+
+          _This pull request is kept up to date by \`.github/workflows/release-pr.yml\`._
+          TEXT
+          )
+
+          if [ -n "$pr" ]; then
+            gh api -X PATCH "repos/$REPO/pulls/$pr" -f body="$body" --silent
+            echo "Updated release pull request #$pr ($ahead commit(s))."
+          else
+            pr=$(gh api -X POST "repos/$REPO/pulls" -f title="Release: dev → main" \
+              -f head=dev -f base=main -f body="$body" --jq '.number')
+            echo "Opened release pull request #$pr ($ahead commit(s))."
+          fi

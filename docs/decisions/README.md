@@ -22,3 +22,4 @@ deleted; a new note "replaces" it (change the status).
 | [0009](0009-saving-ai-tokens.md) | Using fewer AI tokens | accepted |
 | [0010](0010-ai-review-with-backups.md) | AI review with free backups, Claude only where it matters | accepted |
 | [0011](0011-localization-with-inlang.md) | Interface texts with inlang and Paraglide JS | accepted |
+| [0012](0012-dev-branch-and-release-pr.md) | `dev` branch for testing, one-click release to `main` | accepted |

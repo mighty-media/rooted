@@ -65,18 +65,34 @@ review ran for security-relevant changes, documentation was updated in the same 
 change was checked live after the merge ("Check live"). Problems found during review become **new issues**, not
 silent extras. `auto-merge.yml` merges only when the required checks are green.
 
+## Branches: `dev` for testing, `main` for releases
+Decision [0012](decisions/0012-dev-branch-and-release-pr.md) (owner, 27 Dec 2026):
+1. Work happens on `claude/…` branches. Every pull request goes into **`dev`** (the default branch).
+2. `auto-merge.yml` squash-merges green `claude/*` pull requests into `dev`, never into `main`.
+   Appwrite builds `dev` into the dev preview `https://rooted-dev.appwrite.network`.
+3. `release-pr.yml` keeps one pull request **"Release: dev → main"** up to date. It lists what is
+   new since the last release.
+4. The owner tries the dev preview. When everything is fine, the owner opens the release pull
+   request and clicks **"Create a merge commit"** (never "Squash and merge"). That is the release:
+   `main` is built into `https://rooted.appwrite.network`, "Check live" tests it, and finished
+   version milestones become releases.
+5. Only the owner merges into `main`. The check `approval` fails every pull request into `main`
+   that does not come from `dev`.
+
 ## Milestones are versions
 Milestones are named like releases: `0.2`, `0.3`, `1.0`, `1.1`, `2.0`. The milestone `Quality
 (ongoing)` is not a release. When the **last open issue of a version milestone is closed**,
 `release.yml` creates the release `vX.Y.0` on `main` (generated notes from the merged pull
 requests), titled **"Version X.Y.Z"** (for example "Version 0.2.0"; owner's wish, 16 Dec 2026), and
-closes the milestone. After its own merges `auto-merge.yml` runs the same check, because a merge by
-the workflow token starts no "issue closed" event. A weekly run and a manual start are the safety net.
+closes the milestone. Issues are closed when their work reaches `dev`, so `release.yml` runs when the
+owner merges the release pull request into `main` (and by hand), not when an issue is closed.
 Fixes for a released version go into a new milestone such as `1.0.1`.
 
 ## Who may do what
 - **Anyone** (people, agents, forks) can open issues and pull requests. Automation reacts the
   same way for everyone. Pull requests from forks never get secrets.
+- **Only the owner releases:** only the owner merges the release pull request `dev → main`
+  (see "Branches").
 - **A human is in the loop for designs:** only the owner approves the mockups (see above).
   Further planned places for a human, once wanted:
   decisions (`waiting for decision`), new libraries, scope beyond the project brief, changes to
@@ -98,7 +114,7 @@ needs and uses fewer tokens (a token is a small piece of text the AI reads or wr
 costs money).
 
 ### Start of a session or a block of work
-- At the start of each session: point out branches with commits that are not in `main`, and open
+- At the start of each session: point out branches with commits that are not in `dev`, and open
   bug issues (for example from "Check live").
 - At the start of a block of work (not before every step): list the open issues in short form and
   the order on the board, suggest an order with a reason per issue, then start without waiting for
@@ -135,13 +151,13 @@ costs money).
    instruction in `docs/history.md` (prompt word for word with translation, decisions as bullet
    points), big decisions only in `docs/decisions/`. No temporary files.
 3. Commit message in English, naming `Issue #number`.
-4. Push the work branch. There is no `dev` branch (retired on 17 Dec 2026): only `main` is built,
-   into the Appwrite test project. You do not need to wait for the deployment: after the merge
-   "Check live" tests `https://rooted.appwrite.network` and keeps one issue "Live check failed" up
-   to date. By hand: `ROOTED_SITE_URL=https://rooted.appwrite.network bun scripts/check-live.ts`.
-5. Pull request to `main` without asking, following the template, `Closes #number` for each issue
-   (one issue per pull request; at most about 3 closely related small ones). First bring in the
-   current `main`. Fix red checks yourself.
+4. Push the work branch `claude/…`. After the merge, `dev` is built into the dev preview
+   `https://rooted-dev.appwrite.network`; try it there by hand:
+   `ROOTED_SITE_URL=https://rooted-dev.appwrite.network bun scripts/check-live.ts`.
+5. Pull request into **`dev`** without asking (never into `main`; see "Branches"), following the
+   template, `Closes #number` for each issue (one issue per pull request; at most about 3 closely
+   related small ones). First bring in the current `dev`. Fix red checks yourself. Never merge,
+   push or open a pull request into `main`: only the owner releases.
 6. Share the link and explain the change in simple words. Then start a new session for the next task.
 
 ### Checking a new library

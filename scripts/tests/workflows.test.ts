@@ -70,7 +70,7 @@ test("auto-merge: requires 'approval' and leaves changes to the check rules to a
 
 test("check: right triggers, pinned caches, docs-only pull requests still report 'approval'", () => {
   const text = read(".github/workflows/check.yml");
-  assert.match(text, /push:\s*\n\s*branches: \[main\]\n/, "push only to main (work branches are checked through their pull request)");
+  assert.match(text, /push:\s*\n\s*branches: \[main, dev\]\n/, "push only to main and dev (work branches are checked through their pull request)");
   assert.match(text, /^  schedule:/m, "weekly run finds new holes in unchanged packages");
   assert.match(text, /^  workflow_dispatch:/m);
   for (const m of text.matchAll(/uses:\s*(actions\/cache@\S+)/g)) {
@@ -91,12 +91,57 @@ test("auto-merge: safe merge details and follow-up after its own merge", () => {
   assert.match(text, /"\$state" != "clean"/, "merge only when GitHub reports the pull request as clean");
   assert.match(text, /Already merged/, "two runs at the same time must not fail");
   assert.match(text, /"\$script" pr merged/, "linked issues move to done after the merge");
-  assert.match(text, /"\$script" release-check/, "a finished version becomes a release after the merge");
+  assert.match(text, /kanban\.sh\?ref=main"/, "the Kanban script comes from main, the state the owner approved");
+  assert.match(text, /gh workflow run check\.yml --repo "\$REPO" --ref dev/, "after its merge: Check on dev (approval for the release pull request)");
+  assert.match(text, /gh workflow run release-pr\.yml --repo "\$REPO" --ref dev/, "after its merge: update the release pull request");
 });
 
-test("releases only from release.yml and auto-merge.yml, not twice from kanban.yml", () => {
+test("auto-merge merges only into dev, never into main (decision 0012)", () => {
+  const text = read(".github/workflows/auto-merge.yml");
+  assert.match(text, /pulls\?state=open&base=dev&head=/, "only pull requests whose base is dev");
+  assert.doesNotMatch(text, /base=main/, "auto-merge must never look at pull requests into main");
+  assert.doesNotMatch(text, /merge_method=merge\b/, "merge commits are only for the owner's release");
+  assert.match(text, /-f merge_method=squash/);
+  assert.doesNotMatch(text, /release-check/, "versions are released after the owner's merge into main, not here");
+});
+
+test("release pull request dev -> main for the owner's one click (decision 0012)", () => {
+  const text = read(".github/workflows/release-pr.yml");
+  assert.match(text, /push:\s*\n\s*branches: \[dev\]\n/, "runs after every push to dev");
+  assert.match(text, /^  workflow_dispatch:/m, "auto-merge.yml starts it after its own merges");
+  assert.match(text, /pulls\?state=open&base=main&head=\$\{REPO%%\/\*\}:dev/, "updates the ONE open release pull request");
+  assert.match(text, /-f title="Release: dev → main"/);
+  assert.match(text, /-f head=dev -f base=main/);
+  assert.match(text, /Create a merge commit/, "the owner merges with a merge commit");
+  assert.match(text, /Do not use "Squash and merge"/, "squash would make the next release pull request conflict");
+  assert.doesNotMatch(text, /\/merge"/, "the workflow never merges the release itself");
+  assert.doesNotMatch(text, /actions\/checkout/, "nothing is checked out");
+  assert.match(text, /^  contents: read$/m);
+  assert.match(text, /^  pull-requests: write$/m);
+});
+
+test("check fails a pull request into main that does not come from dev (decision 0012)", () => {
+  const text = read(".github/workflows/check.yml");
+  const approval = text.slice(text.indexOf("\n  approval:"));
+  assert.match(approval, /if: github\.event_name == 'pull_request' && github\.event\.pull_request\.base\.ref == 'main'/);
+  assert.match(approval, /if \[ "\$HEAD_REF" != "dev" \] \|\| \[ "\$HEAD_REPO" != "\$GITHUB_REPOSITORY" \]; then[\s\S]*?exit 1/);
+  assert.match(approval, /HEAD_REF: \$\{\{ github\.event\.pull_request\.head\.ref \}\}/);
+});
+
+test("releases only after the owner's merge into main, not from kanban.yml or auto-merge.yml", () => {
   assert.doesNotMatch(read(".github/workflows/kanban.yml"), /release-check/);
-  assert.match(read(".github/workflows/release.yml"), /cron: "\d+ \d+ \* \* \d"/, "weekly safety net");
+  const release = read(".github/workflows/release.yml");
+  assert.match(release, /push:\s*\n\s*branches: \[main\]\n/, "a merge into main is the release");
+  assert.match(release, /RELEASE_TARGET: main\b/, "version tags always on main, never on dev");
+  const triggers = release.slice(release.indexOf("\non:"), release.indexOf("\npermissions:"));
+  assert.doesNotMatch(triggers, /^  issues:/m, "issues close when work reaches dev – too early for a release");
+});
+
+test("agents may not push to main or merge with a merge commit (decision 0012)", () => {
+  const deny: string[] = JSON.parse(read(".claude/settings.json")).permissions.deny;
+  for (const rule of ["Bash(git push * main)", "Bash(git push * main *)", "Bash(git push *:main)", "Bash(git push *:main *)", "Bash(gh api *merge_method=merge*)"]) {
+    assert.ok(deny.includes(rule), `deny rule missing: ${rule}`);
+  }
 });
 
 test("AI review: only new changes after the first review, limited steps", () => {
@@ -144,7 +189,8 @@ test("AI review: rules and agent settings come from main, not from the pull requ
   assert.ok(checkout >= 0 && restore > checkout && restore < firstUse, "restore right after the checkout, before any reviewer");
   assert.match(text, /-name \.claude -o -name CLAUDE\.md -o -name CLAUDE\.local\.md -o -name \.mcp\.json/, "agent files anywhere in the tree are removed");
   assert.match(text, /paths=\(\.claude CLAUDE\.md \.mcp\.json \.github\/ai-review-rules\.md \.github\/scripts\)/);
-  assert.match(text, /git checkout "origin\/\$BASE_REF" -- "\$\{present\[@\]\}"/);
+  assert.match(text, /RULES_REF: main\n/, "always main, also for pull requests into dev");
+  assert.match(text, /git checkout "origin\/\$RULES_REF" -- "\$\{present\[@\]\}"/);
 });
 
 test("every action is pinned to a full commit, never a moving tag", () => {
@@ -155,13 +201,13 @@ test("every action is pinned to a full commit, never a moving tag", () => {
   }
 });
 
-test("no dev branch, no pull_request_target, live check without duplicate issues", () => {
+test("no pull_request_target, live check only for main, without duplicate issues", () => {
   for (const file of readdirSync(resolve(root, ".github/workflows"))) {
     const text = read(`.github/workflows/${file}`);
-    assert.doesNotMatch(text, /branches: \[[^\]]*\bdev\b/, `${file}: the dev branch was retired on 17 Dec 2026`);
     assert.doesNotMatch(text, /^\s*pull_request_target:/m, `${file}: pull_request_target ended in startup_failure`);
   }
   const live = read(".github/workflows/check-live.yml");
+  assert.match(live, /push:\s*\n\s*branches: \[main\]\n/, "live is what the owner released on main");
   assert.match(live, /cancel-in-progress: true/, "a newer push cancels the older live check");
   assert.match(live, /gh issue comment/, "a failure comments on the open issue instead of opening a new one");
   assert.match(live, /gh issue close/, "a passing live check closes the issue");
@@ -176,9 +222,9 @@ test("platform tests: three systems, not on pull requests, not a required check 
   assert.doesNotMatch(text, /^  pull_request/m, "keeps pull requests fast");
 });
 
-test("branch cleanup never deletes main or branches with an open pull request", () => {
+test("branch cleanup never deletes main, dev or branches with an open pull request", () => {
   const text = read(".github/workflows/branch-cleanup.yml");
-  assert.match(text, /\[ "\$branch" = "main" \] && continue/);
+  assert.match(text, /case "\$branch" in main \| dev\) continue ;; esac/);
   assert.match(text, /select\(\.state == "open"\)\] \| length' <<<"\$prs"\)" = "0" \] \|\| continue/);
   assert.match(text, /^  contents: write/m);
 });

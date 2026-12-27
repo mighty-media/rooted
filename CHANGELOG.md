@@ -3,6 +3,9 @@
 What changed and why, newest first: one short line per change. Details are in the pull request
 and the Git history; prompts and decisions are in [`docs/history.md`](docs/history.md).
 
+## 27 Dec 2026
+- **`dev` branch is back, one-click release to `main` (#223, decision 0012):** AI pull requests go into `dev` and `auto-merge.yml` merges only there; new `release-pr.yml` keeps one pull request "Release: dev → main" up to date, which the owner merges with "Create a merge commit"; "Check" fails pull requests into `main` that do not come from `dev`; agents may not push to `main`; releases (version tags) only after a merge into `main`; Kanban script and review rules still come from `main`. Why: owner decision of 27 Dec 2026 – test everything on `dev` first, release personally with one click.
+
 ## 17 Dec 2026
 - **CLAUDE.md: interface texts and Fink (#214):** texts live in `app/messages/<locale>.json`; translators use only Fink; the AI review checks translations for sense (rule 7). Why: the old rule still named `texts.ts`; the owner wants the Fink way clear to everyone.
 - **Merging pull requests allowed without asking (owner decision):** `.claude/settings.json` allows `gh api -X PUT repos/mighty-media/rooted/pulls/*/merge`. Why: the owner does not want approval prompts; the required checks and the AI review stay.

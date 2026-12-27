@@ -17,7 +17,15 @@
       "Read(**/dist/**)",
       "Read(**/node_modules/**)",
       "Read(**/pkg/**)",
-      "Read(**/target/**)"
+      "Read(**/target/**)",
+      "Bash(git push * main)",
+      "Bash(git push * main *)",
+      "Bash(git push *:main)",
+      "Bash(git push *:main *)",
+      "Bash(git push *refs/heads/main*)",
+      "Bash(gh api *git/refs/heads/main*)",
+      "Bash(gh api *merge_method=merge*)",
+      "Bash(gh pr merge *--merge*)"
     ]
   }
 }

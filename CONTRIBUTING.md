@@ -69,25 +69,28 @@ TypeScript only checks while developing, not while the app runs. That is why dat
 still checked in the code and in the Rust core.
 
 ## Automatic checks on GitHub
-- `check.yml`: calls `scripts/check.ts`, plus `bun audit`; on pull requests, pushes to `main`,
-  weekly and by hand. Rust and Bun downloads and build results are cached. A pull request that
+- `check.yml`: calls `scripts/check.ts`, plus `bun audit`; on pull requests, pushes to `dev` and
+  `main`, weekly and by hand. Rust and Bun downloads and build results are cached. A pull request that
   changes only documentation (`*.md`, `docs/**`) runs only `bun test scripts/tests/`. The job
-  **Approval** always reports and only passes when every job that had to run passed.
+  **Approval** always reports and only passes when every job that had to run passed. It also fails
+  every pull request into `main` that does not come from `dev` (decision 0012).
 - `review.yml`: AI review of code pull requests (comments only; none for documentation only) by
   GitHub Models and Groq, plus Claude for security-relevant files or as a backup. After
   the first review, a new push is reviewed only for its new changes. The diff is measured against
-  the merge base with `main`; a diff bigger than the free reviewers see needs Claude (#200). Rules
+  the merge base with the base branch; a diff bigger than the free reviewers see needs Claude (#200). Rules
   and agent settings come from `main`, not from the pull request (#168). Rules for all reviewers:
   `.github/ai-review-rules.md`; details in `docs/workflow.md` ("Saving tokens").
-- `auto-merge.yml`: merges `claude/*` pull requests with squash once all checks are green **and**
+- `auto-merge.yml`: merges `claude/*` pull requests into `dev` (never into `main`) with squash once all checks are green **and**
   the summary check `approval` exists and has passed. Pull requests that change the check rules
   themselves (`.github/workflows/`, `.github/scripts/`, `.github/ai-review-rules.md`,
   `.claude/settings*.json`, `CLAUDE.md`, `scripts/check.ts`, changed or deleted files in
   `scripts/tests/` – new test files are fine; also when a file is renamed) are **never** merged automatically – a person looks at them. Why: the checks
   run in the version of the pull request, so without this rule a pull request could weaken its own
-  check and then pass it. After its own merge it moves the linked issues to "done", checks for a
-  finished release and starts the live check (a merge by the workflow starts no other workflows).
-- `check-live.yml`: checks the published Site after every push to `main` (there is no `dev` branch);
+  check and then pass it. After its own merge it moves the linked issues to "done" and starts
+  "Check" and the release pull request for `dev` (a merge by the workflow starts no other workflows).
+- `release-pr.yml`: keeps one pull request "Release: dev → main" up to date; the owner merges it
+  with "Create a merge commit" – that is the release (decision 0012).
+- `check-live.yml`: checks the published Site after every push to `main` (the owner's release);
   failures go into one issue "Live check failed", which closes itself when the check passes again.
 - `platforms.yml`: core and app tests on Linux, Windows and macOS – weekly, by hand and for release
   tags, not on pull requests and not a required check (#183).
@@ -115,8 +118,9 @@ Details are in the comments at the top of `core/tests/security.rs` and
 release.
 
 ## Pull request
-Say briefly what changes and why, and tick the checklist of the template. A pull request is merged
-only when all checks are green.
+Open it against **`dev`** (the default branch), never against `main`. Say briefly what changes and
+why, and tick the checklist of the template. A pull request is merged only when all checks are
+green. `main` receives changes only through the owner's release pull request `dev → main`.
 
 ## Behavior
 We treat each other with respect and kindness, especially because organizations with different
