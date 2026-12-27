@@ -4,7 +4,7 @@
 # Kanban automation for issues and pull requests, from whoever opens them (people or agents).
 # Stages: backlog -> triage -> [design: mockup in OpenPencil, human approval, UI features only] -> ready
 #   -> in progress -> in review -> done (issue closed).
-# Releases are made by release.yml (and by auto-merge.yml after its own merges), not here.
+# Releases are made by release.yml after the owner's merge into main, not here.
 # Details and rules: docs/workflow.md. Logic: .github/scripts/kanban.sh (no third-party actions).
 #
 # Optional, for mirroring into the GitHub Project board: secret PROJECT_TOKEN (scope "project")
@@ -50,7 +50,7 @@ jobs:
       # Only the script is needed. Nothing from the issue is ever executed.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: main # the state the owner approved, not dev (decision 0012)
       - name: New or reopened issue goes to triage
         if: github.event.action == 'opened' || github.event.action == 'reopened'
         run: .github/scripts/kanban.sh issue-opened
@@ -73,7 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: main # the state the owner approved, not dev (decision 0012)
       - name: Move linked issues with the pull request
         env:
           PR_ACTION: ${{ github.event.action }}

@@ -10,14 +10,22 @@
       "mcp__Appwrite_MCP__appwrite_call_write_tool",
       "mcp__Appwrite_MCP__appwrite_send_feedback",
       "mcp__openpencil__*",
-      "Bash(gh api -X PUT repos/mighty-media/rooted/pulls/*/merge *)"
+      "Bash(gh api -X PUT repos/mighty-media/rooted/pulls/*/merge -f merge_method=squash*)"
     ],
     "deny": [
       "Read(**/.next/**)",
       "Read(**/dist/**)",
       "Read(**/node_modules/**)",
       "Read(**/pkg/**)",
-      "Read(**/target/**)"
+      "Read(**/target/**)",
+      "Bash(git push * main)",
+      "Bash(git push * main *)",
+      "Bash(git push *:main)",
+      "Bash(git push *:main *)",
+      "Bash(git push *refs/heads/main*)",
+      "Bash(gh api *git/refs/heads/main*)",
+      "Bash(gh api *merge_method=merge*)",
+      "Bash(gh pr merge *--merge*)"
     ]
   }
 }

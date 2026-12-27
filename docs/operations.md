@@ -53,12 +53,23 @@ Framework Next.js, adapter SSR, root directory `app`, runtime **Bun 1.4**, insta
 `tables.read`, `rows.read`, variables as in `.env.example` (`ROOTED_ENVIRONMENT=test`,
 `ROOTED_ORGANIZATION_ID`, `ROOTED_DATABASE_ID`). Turn off the Site statistics.
 
-- Appwrite builds only the branch **`main`** (address `rooted.appwrite.network`), and only when
-  something changes in `app/`. The Appwrite **test project** is the staging environment; there is
-  no `dev` branch any more (retired on 17 Dec 2026). Every version takes about 160 MB (the free plan
-  has 2 GB).
-- Appwrite does not wait for GitHub checks. So set up **branch protection** for `main` in GitHub
-  (*Settings → Branches*): pull request required, the status check **Approval** must be green.
+- Appwrite builds two branches, and only when something changes in `app/` (decision 0012):
+  **`main`** = live, what the owner released (address `rooted.appwrite.network`, production branch
+  of the Site), and **`dev`** = dev preview for testing (address `rooted-dev.appwrite.network`).
+  Set up the dev preview once: Site → Settings → Git → add `dev` to the branches that are built;
+  Site → Domains → add `rooted-dev.appwrite.network` and bind it to the branch `dev`. Both run in
+  the Appwrite **test project**. Every version takes about 160 MB (the free plan has 2 GB); the
+  Function `cleanup` keeps the newest of `main` and `dev`.
+- Appwrite does not wait for GitHub checks. So protect both branches in GitHub with **rulesets**
+  (*Settings → Rules → Rulesets*): `dev` – pull request required, no deletion, no force push,
+  linear history, merge method squash only, required status check **approval**; `main` – pull
+  request required, no deletion, no force push, merge method **merge commit only**, required status
+  check **approval**. `dev` is the default branch. The exact settings are in the pull request of #223.
+- **Prerequisite for the release pull request:** GitHub Actions must be allowed to create pull
+  requests (*Settings → Actions → General → Workflow permissions → "Allow GitHub Actions to create
+  and approve pull requests"*; by command:
+  `gh api -X PUT repos/OWNER/REPO/actions/permissions/workflow -F can_approve_pull_request_reviews=true -f default_workflow_permissions=read`).
+  Without it `release-pr.yml` fails and there is no release pull request.
 - `next.config.ts` must not import anything from `src/` (the Site starts only with `.next` and this
   file; otherwise error 502).
 - **Fewer deployments with path filters** (Appwrite → Settings → Git → Build triggers): Site `app/**`,
@@ -125,18 +136,24 @@ are pinned exactly).
   Models), Groq and Anthropic (security-relevant changes), all USA. Google Gemini was removed on
   17 Dec 2026 (it needs payment data). If you do not want this, delete the file – the approval
   check works without it. The free reviewers see at most 16 kB of the diff (measured against the
-  merge base with `main`); for a bigger code diff Claude must review, otherwise the check is red and
+  merge base with the base branch); for a bigger code diff Claude must review, otherwise the check is red and
   a person reviews (#200). Groq gets one retry after 60 s on HTTP 429 (rate limit). The review
   rules, agent settings and helper scripts always come from `main`, never from the pull request (#168).
 - Branch cleanup (`.github/workflows/branch-cleanup.yml`, weekly and by hand): deletes branches
   whose last commit is older than 3 days and that have no open pull request, when they are
   `claude/*` branches with a closed or merged pull request, or have no commit that `main` lacks.
-  `main` is never touched; every deleted branch is listed in the run's log. It uses only the
+  `main` and `dev` are never touched; every deleted branch is listed in the run's log. It uses only the
   built-in token (`contents: write`). A deleted branch can be restored from its pull request page.
+- Release pull request (`.github/workflows/release-pr.yml`, decision 0012): after every push to
+  `dev` it opens or updates the one pull request "Release: dev → main". The owner merges it with
+  "Create a merge commit"; that is the release. Optional repository variable `ROOTED_DEV_SITE_URL`
+  changes the dev preview address in its text. Only the built-in token (`pull-requests: write`).
+  `release-source.yml` fails every pull request into `main` that does not come from `dev`; it runs
+  in the version of `main` (`pull_request_target`, no checkout, no permissions).
 - Platform tests (`.github/workflows/platforms.yml`): core and app tests on Linux, Windows and
   macOS, weekly, by hand and for release tags (#183). Not a required check.
 - Cleanup (`.github/workflows/cleanup.yml`): starts the Function `cleanup` after every push to `main`
-  and every 6 hours. In the Appwrite console create an API key with **only** the scope `execution.write`
+  or `dev` and every 6 hours. In the Appwrite console create an API key with **only** the scope `execution.write`
   and store it as the secret `APPWRITE_CLEANUP_KEY`; set the variable `APPWRITE_PROJECT_ID` (and
   `APPWRITE_ENDPOINT` if you do not use Appwrite Cloud). Without them it is skipped. Why: in the
   free Appwrite Cloud plan neither the event nor the interval started the Function (16 Dec 2026).

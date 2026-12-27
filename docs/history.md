@@ -669,3 +669,25 @@ English: "About inlang: No unpacked project.inlang/settings.json found in this r
 
 English: "Record the Fink part so that it is equally clear to everyone ..."
 - `CLAUDE.md` names where interface texts live and that translators use only Fink.
+
+## 27 Dec 2026 – `dev` branch with a one-click release (#223)
+
+> ja alles soll immer erst in die dev branch gemerged und dort getestet werden. damit etwas in die main branch kommt braucht es immer mein persönliches übertragen, das aber mit einem knopfdruck möglich sein soll. du arbeitest also immer in der dev branch und nur, wenn es mir gefällt, werde ich es mergen...
+
+English: "yes, everything should always be merged into the dev branch first and tested there. For
+something to get into the main branch, it always needs my personal transfer, but that should be
+possible with one push of a button. So you always work in the dev branch, and only when I like it
+will I merge it..."
+- The `dev` branch (retired on 17 Dec 2026, #210) is back; decision
+  [0012](decisions/0012-dev-branch-and-release-pr.md).
+- AI pull requests go into `dev`; `auto-merge.yml` never merges into `main`. Changes to the check
+  rules still need a person, also into `dev` (they change the gate itself).
+- `release-pr.yml` keeps one pull request "Release: dev → main"; the owner merges it with "Create a
+  merge commit" (squash would make the next release pull request conflict).
+- "Check" (`approval`) and "Release source" (version of `main`) fail pull requests into `main` that
+  do not come from `dev`; agents may not push to `main` and may merge without asking only with
+  squash (`.claude/settings.json`), which `main` refuses.
+- `dev` becomes the default branch; Kanban script, review rules and agent settings are still read
+  from `main`. Version releases only after a merge into `main`.
+- Appwrite: `main` stays live (`rooted.appwrite.network`); `dev` gets a preview
+  (`rooted-dev.appwrite.network`), set up by hand once the test project runs again.

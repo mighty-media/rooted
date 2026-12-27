@@ -4,16 +4,14 @@
 # Releases follow the milestones: a milestone named like a version ("0.2", "1.0") with no open
 # issues left becomes the release "v0.2.0" / "v1.0.0" (tag on main, generated notes), and the
 # milestone is closed. Milestones that are not versions (e.g. "Quality (ongoing)") are ignored.
-# Runs whenever an issue is closed, weekly as a safety net, and by hand. auto-merge.yml also runs
-# the check after its own merges (a merge with the workflow token starts no "issue closed" event).
+# Runs only when the owner merges the release pull request into main (decision 0012). Not when an
+# issue is closed and not by hand: issues are closed when their work reaches dev, so either could
+# tag a main that does not have the work yet.
 name: Release
 
 on:
-  issues:
-    types: [closed]
-  schedule:
-    - cron: "41 3 * * 1" # weekly, Monday
-  workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: write
@@ -29,10 +27,10 @@ jobs:
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TARGET: ${{ github.event.repository.default_branch }}
+      RELEASE_TARGET: main # never dev, even though dev is the default branch
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: main
       - name: Create releases for finished version milestones
         run: .github/scripts/kanban.sh release-check

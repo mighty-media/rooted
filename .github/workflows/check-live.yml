@@ -1,7 +1,8 @@
 # rooted – org chart for Christian organizations
 # SPDX-License-Identifier: EUPL-1.2 (see LICENSE in the project root)
 #
-# Live check after every release on `main` (Appwrite builds only `main`, into the test project).
+# Live check after every release on `main` (the owner's merge of the release pull request; Appwrite
+# builds `main` into https://rooted.appwrite.network and `dev` into the dev preview, decision 0012).
 # Tests and security checks run before (workflow "Check"). This workflow waits until Appwrite has
 # built and released this state, then loads the Site through its public address.
 # Problems: ONE open issue "Live check failed" collects them (a comment per failure, no duplicates);
@@ -12,7 +13,7 @@ name: Check live
 on:
   push:
     branches: [main]
-  workflow_dispatch: # also started by auto-merge.yml after its own merges
+  workflow_dispatch:
 
 permissions:
   contents: read

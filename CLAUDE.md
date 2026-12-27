@@ -123,7 +123,7 @@ This deviates from the VEBS default (Python/Flask/SQLite, no browser build); rea
   existing labels; new ones only after asking. If a new idea comes up while building, it becomes
   an issue first.
 - **Start of a session / of a block of work** ("Start of a session or a block of work"): point out
-  branches outside `main` and open bug issues; at the start of a block, list the open issues
+  branches outside `main` and `dev` and open bug issues; at the start of a block, list the open issues
   briefly, show an order with reasons and start without waiting for approval.
 - **Roadmap only on GitHub** (issues, milestones = versions, project board); no roadmap file in the
   project; the order on the board is binding. Kanban through labels `status: …`
@@ -136,16 +136,23 @@ This deviates from the VEBS default (Python/Flask/SQLite, no browser build); rea
   Build exactly the approved mockup. Everything else gets `design: not needed` with a reason.
   If OpenPencil is not connected, say so and work on another issue – never build without approval.
 - One issue after the other; at most about 3 closely related small issues in one pull request.
-- **Finished only with a pull request to `main`** ("Finishing a change"): docs, commit
-  (`Issue #number`), push to the work branch, pull request with `Closes #number`, give
-  the link; follow the checklist in `.github/pull_request_template.md`, problems found become new
-  issues. `auto-merge.yml` squash-merges `claude/*` pull requests when "Check"/`approval` and
-  "AI review" are green and the branch builds on the current `main`; fix red checks yourself.
+- **AI works only into `dev`, never into `main`** (owner, 27 Dec 2026; decision 0012): every
+  change is merged into `dev` first and tested there. Only the owner moves it to `main` by merging
+  the pull request "Release: dev → main" (`release-pr.yml`) with "Create a merge commit". AI never
+  merges into `main`, never pushes to `main` and never opens a pull request into `main`. Merge
+  only with squash (`gh api -X PUT …/pulls/N/merge -f merge_method=squash`).
+- **Finished only with a pull request to `dev`** ("Finishing a change"): docs, commit
+  (`Issue #number`), push to the work branch `claude/…`, pull request into `dev` with
+  `Closes #number`, give the link; follow the checklist in `.github/pull_request_template.md`,
+  problems found become new issues. `auto-merge.yml` squash-merges `claude/*` pull requests into
+  `dev` (never `main`) when "Check"/`approval` and "AI review" are green and the branch builds on
+  the current `dev`; fix red checks yourself.
   Changes to `.github/workflows/`, `.github/scripts/`, `.github/ai-review-rules.md`,
   `.claude/settings*.json`, `CLAUDE.md`, `scripts/check.ts` and changed (not new) files in
   `scripts/tests/` are merged by a person.
-- Live: `https://rooted.appwrite.network` (built from `main` into the Appwrite test project; there
-  is no `dev` branch). "Check live" tests it after every release and keeps one issue
+- Dev preview: `https://rooted-dev.appwrite.network` (built from `dev`). Live:
+  `https://rooted.appwrite.network` (built from `main`, what the owner released; both in the
+  Appwrite test project). "Check live" tests live after every release and keeps one issue
   "Live check failed" up to date; by hand:
   `ROOTED_SITE_URL=… bun scripts/check-live.ts`. If something does not work: open an issue.
 
