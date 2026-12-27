@@ -76,16 +76,18 @@ Decision [0012](decisions/0012-dev-branch-and-release-pr.md) (owner, 27 Dec 2026
    request and clicks **"Create a merge commit"** (never "Squash and merge"). That is the release:
    `main` is built into `https://rooted.appwrite.network`, "Check live" tests it, and finished
    version milestones become releases.
-5. Only the owner merges into `main`. The check `approval` fails every pull request into `main`
-   that does not come from `dev`.
+5. Only the owner merges into `main`. Every pull request into `main` that does not come from `dev`
+   fails twice: in the check `approval` and in "Release source" (`release-source.yml`, which runs
+   in the version of `main`, so a pull request cannot change it).
 
 ## Milestones are versions
 Milestones are named like releases: `0.2`, `0.3`, `1.0`, `1.1`, `2.0`. The milestone `Quality
-(ongoing)` is not a release. When the **last open issue of a version milestone is closed**,
-`release.yml` creates the release `vX.Y.0` on `main` (generated notes from the merged pull
-requests), titled **"Version X.Y.Z"** (for example "Version 0.2.0"; owner's wish, 16 Dec 2026), and
-closes the milestone. Issues are closed when their work reaches `dev`, so `release.yml` runs when the
-owner merges the release pull request into `main` (and by hand), not when an issue is closed.
+(ongoing)` is not a release. When **all issues of a version milestone are closed and their work
+has reached `main`** (the owner merged the release pull request), `release.yml` creates the release
+`vX.Y.0` on `main` (generated notes from the merged pull requests), titled **"Version X.Y.Z"** (for
+example "Version 0.2.0"; owner's wish, 16 Dec 2026), and closes the milestone. Issues are closed
+when their work reaches `dev`, so `release.yml` runs only after a merge into `main` – not when an
+issue is closed and not by hand (that could tag work that is still only on `dev`).
 Fixes for a released version go into a new milestone such as `1.0.1`.
 
 ## Who may do what
@@ -207,10 +209,13 @@ Rules of thumb:
 4. **Pre-releases** use a suffix (`1.0.0-rc.1`); they sort before the final release and are created by hand, not by the milestone automation.
 5. **Breaking changes are announced**: the issue gets the label `breaking change`, the pull request description starts with a "Migration" paragraph (what operators do), and the release notes list it first. Deprecate first (minor), remove later (major) wherever possible.
 6. **Commit and pull request titles** can follow Conventional Commits to make this visible: `feat:` → minor, `fix:` → patch, `feat!:` or a `BREAKING CHANGE:` line → major. Not mandatory, but the milestone version must match the worst entry.
-7. Only the **milestone name** decides the version: a milestone named like a version (`0.2`, `1.0`, `1.0.1`) becomes a release when its last issue is closed. Other milestones (`Quality (ongoing)`) never do.
+7. Only the **milestone name** decides the version: a milestone named like a version (`0.2`, `1.0`, `1.0.1`) becomes a release when its last issue is closed and the owner has merged the release pull request
+   into `main`. Other milestones (`Quality (ongoing)`) never do.
 
 ## Files
 `.github/workflows/kanban.yml` (issues and pull requests), `.github/workflows/release.yml`
-(releases), `.github/workflows/auto-merge.yml` (the same steps after its own merges, which start no
-other workflow), `.github/scripts/kanban.sh` (logic; only `gh` and `jq`, no third-party actions),
+(releases after a merge into `main`), `.github/workflows/release-pr.yml` (the release pull request
+`dev → main`), `.github/workflows/release-source.yml` (only `dev` into `main`),
+`.github/workflows/auto-merge.yml` (merges into `dev`; starts the follow-up workflows, because its
+merges start no other workflow), `.github/scripts/kanban.sh` (logic; only `gh` and `jq`, no third-party actions),
 `scripts/tests/kanban.test.ts` (guards them).

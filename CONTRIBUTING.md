@@ -89,7 +89,8 @@ still checked in the code and in the Rust core.
   check and then pass it. After its own merge it moves the linked issues to "done" and starts
   "Check" and the release pull request for `dev` (a merge by the workflow starts no other workflows).
 - `release-pr.yml`: keeps one pull request "Release: dev → main" up to date; the owner merges it
-  with "Create a merge commit" – that is the release (decision 0012).
+  with "Create a merge commit" – that is the release (decision 0012). `release-source.yml` fails
+  every other pull request into `main`, in the version of `main`, so a pull request cannot change it.
 - `check-live.yml`: checks the published Site after every push to `main` (the owner's release);
   failures go into one issue "Live check failed", which closes itself when the check passes again.
 - `platforms.yml`: core and app tests on Linux, Windows and macOS – weekly, by hand and for release

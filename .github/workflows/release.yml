@@ -4,15 +4,14 @@
 # Releases follow the milestones: a milestone named like a version ("0.2", "1.0") with no open
 # issues left becomes the release "v0.2.0" / "v1.0.0" (tag on main, generated notes), and the
 # milestone is closed. Milestones that are not versions (e.g. "Quality (ongoing)") are ignored.
-# Runs when the owner merges the release pull request into main (decision 0012) and by hand.
-# Not when an issue is closed: issues are closed when their work reaches dev, but a version is only
-# released when it is on main.
+# Runs only when the owner merges the release pull request into main (decision 0012). Not when an
+# issue is closed and not by hand: issues are closed when their work reaches dev, so either could
+# tag a main that does not have the work yet.
 name: Release
 
 on:
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: write

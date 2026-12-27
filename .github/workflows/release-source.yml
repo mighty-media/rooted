@@ -1,0 +1,38 @@
+# rooted – org chart for Christian organizations
+# SPDX-License-Identifier: EUPL-1.2 (see LICENSE in the project root)
+#
+# Only `dev` may be merged into `main` (decision 0012). GitHub cannot limit the source branch of a
+# pull request, so this check fails every pull request into `main` whose head is not `dev` of this
+# repository.
+# Why a separate workflow on `pull_request_target`: that event always runs the version of this file
+# in `main`, never the version in the pull request, so a pull request cannot switch the check off.
+# (The same guard in check.yml, job "approval", could be changed by the pull request itself.)
+# Security: no checkout, no code of the pull request, no secrets, no write permissions – it only
+# compares two names from the event.
+# Not a required check: the release pull request is opened and updated by the workflow token, and
+# GitHub starts no workflows for that, so this check would be missing there and block every release.
+# It shows a red result on every other pull request into main.
+name: Release source
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+
+permissions: {}
+
+jobs:
+  release-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Only dev of this repository may be merged into main
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$HEAD_REF" != "dev" ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::Pull requests into main must come from dev of this repository (decision 0012). Please change the base branch of this pull request to dev."
+            exit 1
+          fi
+          echo "Release pull request from dev – allowed."

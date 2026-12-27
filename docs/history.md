@@ -684,8 +684,9 @@ will I merge it..."
   rules still need a person, also into `dev` (they change the gate itself).
 - `release-pr.yml` keeps one pull request "Release: dev → main"; the owner merges it with "Create a
   merge commit" (squash would make the next release pull request conflict).
-- "Check" (`approval`) fails pull requests into `main` that do not come from `dev`; agents may not
-  push to `main` or merge with a merge commit (`.claude/settings.json`).
+- "Check" (`approval`) and "Release source" (version of `main`) fail pull requests into `main` that
+  do not come from `dev`; agents may not push to `main` and may merge without asking only with
+  squash (`.claude/settings.json`), which `main` refuses.
 - `dev` becomes the default branch; Kanban script, review rules and agent settings are still read
   from `main`. Version releases only after a merge into `main`.
 - Appwrite: `main` stays live (`rooted.appwrite.network`); `dev` gets a preview

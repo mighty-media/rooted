@@ -9,7 +9,8 @@
 # would no longer share their history and the next release pull request would conflict.
 # Runs after every push to `dev` and by hand; auto-merge.yml starts it after its own merges
 # (a merge with the workflow token starts no push workflows).
-# Security: nothing is checked out or run. Commit titles are only used as text.
+# Security: nothing is checked out or run. Commit titles are only used as text and shown as inline
+# code, so a title with Markdown (for example a link) is not rendered and cannot lure anyone away.
 name: Release pull request
 
 on:
@@ -42,9 +43,14 @@ jobs:
           pr=$(gh api "repos/$REPO/pulls?state=open&base=main&head=${REPO%%/*}:dev" --jq '.[0].number // empty')
           if [ "$ahead" = "0" ]; then echo "main already has everything from dev – nothing to release."; exit 0; fi
 
-          # One line per change: the first line of each commit (the squashed pull request title).
-          # The compare API lists at most 250 commits; that is plenty between two releases.
-          changes=$(jq -r '.commits[] | "- " + (.commit.message | split("\n")[0])' <<<"$compare")
+          # One line per change: the first line of each commit (the squashed pull request title), as
+          # inline code (backticks removed) so that it is shown as plain text, never as Markdown.
+          # The compare API lists at most 250 commits; more are named as "and N more".
+          changes=$(jq -r '.commits[] | "- `" + (.commit.message | split("\n")[0] | gsub("`"; "'"'"'")) + "`"' <<<"$compare")
+          listed=$(jq '.commits | length' <<<"$compare")
+          if [ "$ahead" -gt "$listed" ]; then
+            changes+=$'\n'"- … and $((ahead - listed)) more (see the tab \"Commits\" of this pull request)"
+          fi
           body=$(cat <<TEXT
           Everything on \`dev\` that is not on \`main\` yet. Merging this pull request is the release.
 

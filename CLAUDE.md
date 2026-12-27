@@ -139,7 +139,8 @@ This deviates from the VEBS default (Python/Flask/SQLite, no browser build); rea
 - **AI works only into `dev`, never into `main`** (owner, 27 Dec 2026; decision 0012): every
   change is merged into `dev` first and tested there. Only the owner moves it to `main` by merging
   the pull request "Release: dev → main" (`release-pr.yml`) with "Create a merge commit". AI never
-  merges into `main`, never pushes to `main` and never opens a pull request into `main`.
+  merges into `main`, never pushes to `main` and never opens a pull request into `main`. Merge
+  only with squash (`gh api -X PUT …/pulls/N/merge -f merge_method=squash`).
 - **Finished only with a pull request to `dev`** ("Finishing a change"): docs, commit
   (`Issue #number`), push to the work branch `claude/…`, pull request into `dev` with
   `Closes #number`, give the link; follow the checklist in `.github/pull_request_template.md`,

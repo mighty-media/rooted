@@ -12,8 +12,8 @@
 # now ALL checks of this state are done, and merges. If a check is still open or has failed,
 # nothing happens.
 # After its own merge it also does what a merge with the workflow token does not start by itself
-# (GitHub starts no new workflows for it): it moves the linked issues to "done" and starts "Check"
-# and "Release pull request" for `dev`. Releases (version tags) and the live check follow the
+# (GitHub starts no new workflows for it): it starts "Check", "Release pull request" and "Cleanup"
+# for `dev` and moves the linked issues to "done". Releases (version tags) and the live check follow the
 # owner's merge into `main` (release.yml, check-live.yml).
 # Security: no code from the pull request is run or checked out. Only own `claude/*` branches of
 # this repository – never forks, never drafts – and only pull requests whose base is `dev`. The
@@ -121,8 +121,22 @@ jobs:
             echo "sha=$merged_sha"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Start "Check", the release pull request and the cleanup for dev
+        # A merge by the workflow token starts no push workflows. "Check" on dev gives the release
+        # pull request its green "approval"; release-pr.yml adds the merged pull request to it;
+        # cleanup.yml removes old Appwrite deployments. Runs first and on its own (`always()`):
+        # after the merge a rerun finds no open pull request, so a failing later step must not
+        # leave the release pull request stale. Each start is tried even if another one fails.
+        if: always() && steps.merge.outputs.sha != ''
+        run: |
+          failed=0
+          for workflow in check.yml release-pr.yml cleanup.yml; do
+            gh workflow run "$workflow" --repo "$REPO" --ref dev || { echo "::error::Could not start $workflow"; failed=1; }
+          done
+          exit "$failed"
+
       - name: Linked issues are done
-        if: steps.merge.outputs.sha != ''
+        if: always() && steps.merge.outputs.sha != ''
         env:
           PR_NUMBER: ${{ steps.merge.outputs.pr }}
           PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
@@ -139,11 +153,3 @@ jobs:
           PR_BODY=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '.body // ""')
           export PR_BODY
           "$script" pr merged
-
-      - name: Start "Check" and the release pull request for dev
-        # A merge by the workflow token starts no push workflows. "Check" on dev gives the release
-        # pull request its green "approval"; release-pr.yml adds the merged pull request to it.
-        if: steps.merge.outputs.sha != ''
-        run: |
-          gh workflow run check.yml --repo "$REPO" --ref dev
-          gh workflow run release-pr.yml --repo "$REPO" --ref dev

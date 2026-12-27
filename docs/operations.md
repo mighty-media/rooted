@@ -62,9 +62,14 @@ Framework Next.js, adapter SSR, root directory `app`, runtime **Bun 1.4**, insta
   Function `cleanup` keeps the newest of `main` and `dev`.
 - Appwrite does not wait for GitHub checks. So protect both branches in GitHub with **rulesets**
   (*Settings → Rules → Rulesets*): `dev` – pull request required, no deletion, no force push,
-  linear history, merge method squash only; `main` – pull request required, no deletion, no force
-  push, merge method **merge commit only**, required status check **approval**. `dev` is the
-  default branch. The exact settings are in the pull request of #223.
+  linear history, merge method squash only, required status check **approval**; `main` – pull
+  request required, no deletion, no force push, merge method **merge commit only**, required status
+  check **approval**. `dev` is the default branch. The exact settings are in the pull request of #223.
+- **Prerequisite for the release pull request:** GitHub Actions must be allowed to create pull
+  requests (*Settings → Actions → General → Workflow permissions → "Allow GitHub Actions to create
+  and approve pull requests"*; by command:
+  `gh api -X PUT repos/OWNER/REPO/actions/permissions/workflow -F can_approve_pull_request_reviews=true -f default_workflow_permissions=read`).
+  Without it `release-pr.yml` fails and there is no release pull request.
 - `next.config.ts` must not import anything from `src/` (the Site starts only with `.next` and this
   file; otherwise error 502).
 - **Fewer deployments with path filters** (Appwrite → Settings → Git → Build triggers): Site `app/**`,
@@ -143,6 +148,8 @@ are pinned exactly).
   `dev` it opens or updates the one pull request "Release: dev → main". The owner merges it with
   "Create a merge commit"; that is the release. Optional repository variable `ROOTED_DEV_SITE_URL`
   changes the dev preview address in its text. Only the built-in token (`pull-requests: write`).
+  `release-source.yml` fails every pull request into `main` that does not come from `dev`; it runs
+  in the version of `main` (`pull_request_target`, no checkout, no permissions).
 - Platform tests (`.github/workflows/platforms.yml`): core and app tests on Linux, Windows and
   macOS, weekly, by hand and for release tags (#183). Not a required check.
 - Cleanup (`.github/workflows/cleanup.yml`): starts the Function `cleanup` after every push to `main`

@@ -168,7 +168,8 @@ jobs:
     # to run has passed: "core" and "app" for code, "docs" for documentation-only pull requests.
     # Add new check jobs here under "needs" (a test in scripts/tests/ reminds you).
     # Also: only `dev` may be merged into `main` (decision 0012). GitHub cannot limit the source
-    # branch of a pull request, so this check fails every other pull request into main.
+    # branch of a pull request, so this check fails every other pull request into main. A pull
+    # request could change this file; release-source.yml runs the same guard in the version of main.
     if: always()
     needs: [changes, docs, core, app]
     runs-on: ubuntu-latest

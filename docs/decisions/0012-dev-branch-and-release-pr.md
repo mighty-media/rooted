@@ -28,12 +28,15 @@ Option 2, with the fewest moving parts:
   squash) keeps the history of `dev` and `main` shared, so the next release pull request has no
   conflicts. The ruleset of `main` allows only merge commits; the ruleset of `dev` only squash.
 - GitHub cannot limit which branch a pull request into `main` comes from. So: the check `approval`
-  fails every pull request into `main` whose head is not `dev`; `auto-merge.yml` never merges into
-  `main`; `.claude/settings.json` forbids agents to push to `main` or merge with a merge commit; and
+  and the workflow "Release source" (runs in the version of `main`, so a pull request cannot change
+  it) fail every pull request into `main` whose head is not `dev`; `auto-merge.yml` never merges into
+  `main`; `.claude/settings.json` forbids agents to push to `main` or merge with a merge commit
+  (merging without asking is allowed only with squash, which `main` refuses); and
   `CLAUDE.md` says so.
 - `dev` is the default branch (new pull requests target it). Trusted files (Kanban script, AI review
   rules and agent settings) are still read from `main`, the state the owner approved.
-- Version releases (tags `vX.Y.0`) are made only after a merge into `main` (`release.yml`).
+- Version releases (tags `vX.Y.0`) are made only after a merge into `main` (`release.yml`), never by
+  hand, so a version is never tagged before its work is on `main`.
 - Appwrite builds `main` into `rooted.appwrite.network` (live) and `dev` into a dev preview
   (`rooted-dev.appwrite.network`), both in the test project.
 

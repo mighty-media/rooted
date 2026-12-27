@@ -92,8 +92,9 @@ test("auto-merge: safe merge details and follow-up after its own merge", () => {
   assert.match(text, /Already merged/, "two runs at the same time must not fail");
   assert.match(text, /"\$script" pr merged/, "linked issues move to done after the merge");
   assert.match(text, /kanban\.sh\?ref=main"/, "the Kanban script comes from main, the state the owner approved");
-  assert.match(text, /gh workflow run check\.yml --repo "\$REPO" --ref dev/, "after its merge: Check on dev (approval for the release pull request)");
-  assert.match(text, /gh workflow run release-pr\.yml --repo "\$REPO" --ref dev/, "after its merge: update the release pull request");
+  assert.match(text, /gh workflow run "\$workflow" --repo "\$REPO" --ref dev/);
+  assert.match(text, /for workflow in check\.yml release-pr\.yml cleanup\.yml; do/, "after its merge: Check, release pull request and cleanup for dev");
+  assert.match(text, /if: always\(\) && steps\.merge\.outputs\.sha != ''\n\s*run: \|\n\s*failed=0/, "the starts run even if a later step fails");
 });
 
 test("auto-merge merges only into dev, never into main (decision 0012)", () => {
@@ -112,6 +113,12 @@ test("release pull request dev -> main for the owner's one click (decision 0012)
   assert.match(text, /pulls\?state=open&base=main&head=\$\{REPO%%\/\*\}:dev/, "updates the ONE open release pull request");
   assert.match(text, /-f title="Release: dev → main"/);
   assert.match(text, /-f head=dev -f base=main/);
+  // An open release pull request is updated (PATCH); a new one is opened (POST) only when none exists.
+  assert.match(text, /if \[ -n "\$pr" \]; then\s*\n\s*gh api -X PATCH "repos\/\$REPO\/pulls\/\$pr"[\s\S]*?else\s*\n\s*pr=\$\(gh api -X POST "repos\/\$REPO\/pulls"/);
+  assert.equal(text.match(/-X POST/g)?.length, 1, "only one place opens a pull request");
+  // Commit titles are shown as inline code without backticks, never as Markdown (no fake links).
+  assert.match(text, /"- `" \+ \(\.commit\.message \| split\("\\n"\)\[0\] \| gsub\("`"/);
+  assert.match(text, /and \$\(\(ahead - listed\)\) more/, "more than 250 commits are named, not silently dropped");
   assert.match(text, /Create a merge commit/, "the owner merges with a merge commit");
   assert.match(text, /Do not use "Squash and merge"/, "squash would make the next release pull request conflict");
   assert.doesNotMatch(text, /\/merge"/, "the workflow never merges the release itself");
@@ -126,6 +133,18 @@ test("check fails a pull request into main that does not come from dev (decision
   assert.match(approval, /if: github\.event_name == 'pull_request' && github\.event\.pull_request\.base\.ref == 'main'/);
   assert.match(approval, /if \[ "\$HEAD_REF" != "dev" \] \|\| \[ "\$HEAD_REPO" != "\$GITHUB_REPOSITORY" \]; then[\s\S]*?exit 1/);
   assert.match(approval, /HEAD_REF: \$\{\{ github\.event\.pull_request\.head\.ref \}\}/);
+  assert.match(approval, /HEAD_REPO: \$\{\{ github\.event\.pull_request\.head\.repo\.full_name \}\}/, "a fork branch named dev must fail");
+});
+
+test("release source: trusted guard from main, nothing from the pull request runs (decision 0012)", () => {
+  const text = read(".github/workflows/release-source.yml");
+  assert.match(text, /pull_request_target:\s*\n\s*branches: \[main\]/, "runs the version in main, only for pull requests into main");
+  assert.match(text, /^permissions: \{\}$/m, "no permissions at all");
+  assert.match(text, /^  release-source:$/m);
+  assert.doesNotMatch(text, /actions\/checkout|secrets\./, "no checkout, no secrets");
+  assert.match(text, /HEAD_REF: \$\{\{ github\.event\.pull_request\.head\.ref \}\}/);
+  assert.match(text, /HEAD_REPO: \$\{\{ github\.event\.pull_request\.head\.repo\.full_name \}\}/);
+  assert.match(text, /if \[ "\$HEAD_REF" != "dev" \] \|\| \[ "\$HEAD_REPO" != "\$GITHUB_REPOSITORY" \]; then[\s\S]*?exit 1/);
 });
 
 test("releases only after the owner's merge into main, not from kanban.yml or auto-merge.yml", () => {
@@ -135,13 +154,19 @@ test("releases only after the owner's merge into main, not from kanban.yml or au
   assert.match(release, /RELEASE_TARGET: main\b/, "version tags always on main, never on dev");
   const triggers = release.slice(release.indexOf("\non:"), release.indexOf("\npermissions:"));
   assert.doesNotMatch(triggers, /^  issues:/m, "issues close when work reaches dev – too early for a release");
+  assert.doesNotMatch(triggers, /workflow_dispatch/, "a manual run could tag work that is only on dev");
 });
 
 test("agents may not push to main or merge with a merge commit (decision 0012)", () => {
   const deny: string[] = JSON.parse(read(".claude/settings.json")).permissions.deny;
-  for (const rule of ["Bash(git push * main)", "Bash(git push * main *)", "Bash(git push *:main)", "Bash(git push *:main *)", "Bash(gh api *merge_method=merge*)"]) {
+  for (const rule of ["Bash(git push * main)", "Bash(git push * main *)", "Bash(git push *:main)", "Bash(git push *:main *)", "Bash(git push *refs/heads/main*)", "Bash(gh api *merge_method=merge*)"]) {
     assert.ok(deny.includes(rule), `deny rule missing: ${rule}`);
   }
+  // Merging without asking only with squash: GitHub's default (no merge_method) is a merge commit,
+  // and main accepts only merge commits, so a squash merge can never land on main.
+  const allow: string[] = JSON.parse(read(".claude/settings.json")).permissions.allow;
+  const merges = allow.filter((rule) => rule.includes("/merge"));
+  assert.deepEqual(merges, ["Bash(gh api -X PUT repos/mighty-media/rooted/pulls/*/merge -f merge_method=squash*)"]);
 });
 
 test("AI review: only new changes after the first review, limited steps", () => {
@@ -204,7 +229,10 @@ test("every action is pinned to a full commit, never a moving tag", () => {
 test("no pull_request_target, live check only for main, without duplicate issues", () => {
   for (const file of readdirSync(resolve(root, ".github/workflows"))) {
     const text = read(`.github/workflows/${file}`);
-    assert.doesNotMatch(text, /^\s*pull_request_target:/m, `${file}: pull_request_target ended in startup_failure`);
+    // Only the tiny guard release-source.yml (no checkout, no permissions) may use it.
+    if (file !== "release-source.yml") {
+      assert.doesNotMatch(text, /^\s*pull_request_target:/m, `${file}: pull_request_target gives code from others access to secrets`);
+    }
   }
   const live = read(".github/workflows/check-live.yml");
   assert.match(live, /push:\s*\n\s*branches: \[main\]\n/, "live is what the owner released on main");

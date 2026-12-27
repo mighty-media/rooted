@@ -10,7 +10,7 @@
       "mcp__Appwrite_MCP__appwrite_call_write_tool",
       "mcp__Appwrite_MCP__appwrite_send_feedback",
       "mcp__openpencil__*",
-      "Bash(gh api -X PUT repos/mighty-media/rooted/pulls/*/merge *)"
+      "Bash(gh api -X PUT repos/mighty-media/rooted/pulls/*/merge -f merge_method=squash*)"
     ],
     "deny": [
       "Read(**/.next/**)",
